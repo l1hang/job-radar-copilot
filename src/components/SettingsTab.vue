@@ -307,17 +307,18 @@ async function handleImportFile(event: Event) {
         class="p-2.5 rounded-lg jr-subtle text-center space-y-1.5 text-[11px]"
         style="color: var(--text-secondary)"
       >
-        <div class="font-semibold">🙏 感谢大佬续命 · 祝 Offer 拿到手软</div>
+        <div class="font-semibold">🏮 赛博功德殿 · 随缘 1 元放灯求 Offer</div>
         <p style="color: var(--text-muted)">
-          本插件 100% 开源免费且无任何付费墙。去 GitHub 仓库点颗 Star 就是最好的冰美式；若你已配置专属赞赏主页（如爱发电），可直接在仓库 README 查看赞赏入口。
+          本插件 100% 开源免费且无付费墙。欢迎前往作者的赛博功德殿随缘 1 元点亮你的专属长明灯、敲电子木鱼、抽每日 Offer 灵签并留名功德金榜！
         </p>
         <a
-          href="https://github.com/l1hang/job-radar-copilot#-%E8%AF%B7%E4%BD%9C%E8%80%85%E5%96%9D%E6%9D%AF%E5%92%96%E5%95%A1"
+          href="https://merit.l1hang.top/?from=job-radar"
           target="_blank"
+          rel="noreferrer"
           class="inline-block underline font-medium"
           style="color: var(--accent-text)"
         >
-          前往 GitHub 投喂 / 赞赏页 →
+          🏮 前往赛博功德殿（求职雷达专属通道） →
         </a>
       </div>
     </div>

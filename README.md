@@ -1,5 +1,11 @@
 # 📡 Job Radar Copilot · AI 求职雷达（Chrome / Edge 双端侧边栏插件）
 
+<p align="left">
+  <a href="https://microsoftedge.microsoft.com/addons/detail/alopfcjhfdaiohbdjmefellginlajelk" target="_blank">
+    <img src="https://img.shields.io/badge/Microsoft_Edge_Add--ons-一键安装_Live-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="Microsoft Edge Add-ons" />
+  </a>
+</p>
+
 > **100% 合规、零封号风险的求职者 AI 决策助手** — 坚决不做模拟点击/自动群发外挂，用 **Human-in-the-Loop（人在回路）** 架构，把最耗时的 **JD 提取 → 外包/僵尸岗避坑 → AI 简历匹配打分 → 千岗千面招呼语生成 → 本机求职漏斗** 全面自动化，把“点击发送”安全交还给你本人。
 
 <p align="center">

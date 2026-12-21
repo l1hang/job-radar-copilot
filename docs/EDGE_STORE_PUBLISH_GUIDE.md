@@ -20,7 +20,7 @@
 
 | 所需材料 | 本项目对应路径 | 说明 |
 | :--- | :--- | :--- |
-| **扩展 ZIP 包** | `dist/job-radar-copilot-0.3.1-chrome.zip` | 执行 `npm run zip` 生成，已收窄 `host_permissions` 提升过审率 |
+| **扩展 ZIP 包** | `dist/job-radar-copilot-0.3.2-chrome.zip` | 执行 `npm run zip` 生成，内置 `zh_CN/en` 多语言并已收窄 `host_permissions` |
 | **商店 Logo（300×300）** | 可直接放大或用 `public/icon/128.png` 导出一份 300×300 PNG | 微软要求 300×300 PNG（无透明圆角过大裁切） |
 | **功能截图（至少 1 张，1280×800）** | 建议截取你在 Edge 左侧打开 Boss直聘 + 右侧打开本插件（亮色/暗夜各 1 张） | **注意截图中打码或用脱敏示例简历，勿暴露真实手机号** |
 
@@ -31,7 +31,7 @@
 在 Partner Center 点击 **「创建新扩展（Create new extension）」**，按下面 4 步直接复制粘贴：
 
 ### 1. 上传软件包（Packages）
-- 上传 `dist/job-radar-copilot-0.3.1-chrome.zip`，系统会自动解析出 `manifest.json`（版本 `0.3.1`）。
+- 上传 `dist/job-radar-copilot-0.3.2-chrome.zip`，系统会自动解析出 `manifest.json`（版本 `0.3.2`）。
 
 ### 2. 属性（Properties）
 - **类别（Category）**：`Productivity（效率工具）`
@@ -45,7 +45,7 @@
   > 100% 合规零封号风险的 AI 求职决策侧边栏：整页岗位避坑预筛、AI 简历匹配评分、定制招呼语生成与被动感知本机求职漏斗。
 - **详细描述（Description）**：
   ```text
-  Job Radar Copilot 是一款专为求职者打造的浏览器侧边栏 AI 决策助手（Human-in-the-Loop）。
+  Job Radar Copilot 是一款专为求职者打造的 Microsoft Edge 侧边栏 AI 决策助手（Human-in-the-Loop）。
   我们坚决不做任何自动点击、批量群发或模拟操作，100% 尊重平台规则与账号安全，只帮你自动化处理最耗时的「岗位筛选、避坑分析、招呼语撰写与投递漏斗管理」：
 
   核心功能：
@@ -53,7 +53,7 @@
   2. 本地 0ms 避坑引擎：内置外包公司黑名单、驻场/OD 边界防误伤、HR 活跃度分级、薪资底线校验与个人核心技能命中统计。
   3. AI 深度匹配与千岗千面招呼语：采用 BYOK（自带密钥）模式，支持 DeepSeek 及任意 OpenAI 兼容接口，结合你本机保存的简历画像给出 0~100 匹配分、契合亮点、避坑提醒与双风格定制招呼语，一键复制、人工确认发送。
   4. 零侵入本机求职漏斗：被动感知你亲手点击的「立即沟通 / 继续沟通 / 更换沟通岗位」并自动归档 JD 快照，查看消息页时自动单向同步「沟通中 / 已约面 / 已结束」状态，支持 JSON 一键导出/导入。
-  5. 隐私优先：无任何后端服务器，你的简历、API Key 与投递记录全部仅保存在本机浏览器 chrome.storage.local 中。
+  5. 隐私优先：无任何后端服务器，你的简历、API Key 与投递记录全部仅保存在本机浏览器本地存储中，绝不上传至任何第三方服务器。
   ```
 
 ### 4. 给审核员的备注（Notes for certification · 提高一次过审率！）
@@ -62,7 +62,7 @@ This extension is a purely local, read-only productivity sidebar assistant for j
 - It NEVER performs automated clicking, mass messaging, or background scraping.
 - Permissions explanation:
   * sidePanel / tabs / activeTab: Render the side panel UI and read visible job descriptions on supported job sites when the user is browsing.
-  * storage: Save user's resume text, local filter rules, API key (BYOK), and job application funnel strictly locally in chrome.storage.local. No data is ever sent to any developer-owned server.
+  * storage: Save user's resume text, local filter rules, API key (BYOK), and job application funnel strictly locally in browser local storage. No data is ever sent to any developer-owned server.
   * host_permissions: Limited strictly to supported job sites (zhipin.com, liepin.com, lagou.com) and mainstream LLM API endpoints (DeepSeek, OpenAI, SiliconFlow, etc.) chosen by the user.
 - Testing tip: You can test all features immediately without logging into any job site by switching to the built-in "粘贴" (Manual Paste JD) tab in the side panel.
 ```

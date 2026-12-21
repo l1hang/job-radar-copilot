@@ -2,6 +2,11 @@
 
 > **100% 合规、零封号风险的求职者 AI 决策助手** — 坚决不做模拟点击/自动群发外挂，用 **Human-in-the-Loop（人在回路）** 架构，把最耗时的 **JD 提取 → 外包/僵尸岗避坑 → AI 简历匹配打分 → 千岗千面招呼语生成 → 本机求职漏斗** 全面自动化，把“点击发送”安全交还给你本人。
 
+<p align="center">
+  <img src="./docs/store-assets/screenshot-1-radar-1280x800.png" alt="Job Radar Copilot 岗位雷达" width="49%" />
+  <img src="./docs/store-assets/screenshot-2-funnel-1280x800.png" alt="Job Radar Copilot 本机求职漏斗" width="49%" />
+</p>
+
 ---
 
 ## 一、 真实痛点

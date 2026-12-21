@@ -1,0 +1,31 @@
+{
+  "name": "job-radar-copilot",
+  "version": "0.3.0",
+  "private": true,
+  "description": "面向国内求职者、100% 合规零封号风险的 Chrome/Edge 双端浏览器侧边栏 AI 求职决策 Copilot",
+  "author": "我一枪不开 (l1hang)",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "dev:edge": "wxt -b edge",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "typecheck": "vue-tsc --noEmit",
+    "test:qa": "vitest run",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "lucide-vue-next": "^0.469.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "@wxt-dev/module-vue": "^1.0.2",
+    "tailwindcss": "^4.0.9",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7",
+    "vue-tsc": "^2.2.0",
+    "wxt": "^0.19.28"
+  }
+}

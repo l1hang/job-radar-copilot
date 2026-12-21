@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+/*
+ * 双模视觉主题体系（定稿）：
+ * - 默认亮色：方案 A（极简浅色专业效率风 · Slate & Indigo）
+ * - 切换暗夜：方案 B（极客暗夜雷达风 · Obsidian & Emerald）
+ */
+:root {
+  --bg-page: #f8fafc;
+  --bg-card: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --border-card: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --accent-primary: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: #eef2ff;
+  --accent-text: #4338ca;
+  --score-high: #059669;
+  --score-mid: #4f46e5;
+  --score-warn: #d97706;
+  --score-danger: #dc2626;
+}
+
+html.theme-dark {
+  --bg-page: #0b0f19;
+  --bg-card: #131a2a;
+  --bg-subtle: #1b2438;
+  --border-card: #243049;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent-primary: #10b981;
+  --accent-hover: #059669;
+  --accent-soft: rgba(16, 185, 129, 0.14);
+  --accent-text: #34d399;
+  --score-high: #10b981;
+  --score-mid: #38bdf8;
+  --score-warn: #f59e0b;
+  --score-danger: #f87171;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.jr-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 12px;
+}
+
+.jr-subtle {
+  background-color: var(--bg-subtle);
+}
+
+.jr-btn-primary {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.jr-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.jr-btn-primary:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.jr-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.jr-input {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+  color: var(--text-primary);
+  border-radius: 8px;
+}
+
+.jr-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+}
+
+/* 细滚动条，适配 400px 窄侧边栏 */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--border-card);
+  border-radius: 999px;
+}

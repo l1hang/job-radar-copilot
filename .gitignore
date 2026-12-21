@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# WXT & Build outputs
+.wxt/
+.output/
+dist/
+*.zip
+
+# Local env & secrets
+.env
+.env.local
+.env.*.local
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log

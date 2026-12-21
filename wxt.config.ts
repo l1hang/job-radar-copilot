@@ -10,10 +10,10 @@ export default defineConfig({
     plugins: [tailwindcss() as any],
   }),
   manifest: {
-    name: 'Job Radar Copilot · AI 求职雷达',
+    default_locale: 'zh_CN',
+    name: '__MSG_extName__',
     short_name: 'JobRadar',
-    description:
-      '100% 合规零封号风险的 Chrome/Edge 侧边栏 AI 求职决策助手：本地避坑预筛、AI 简历匹配打分、千岗千面招呼语与本机求职漏斗。',
+    description: '__MSG_extDesc__',
     permissions: ['sidePanel', 'storage', 'activeTab', 'tabs'],
     host_permissions: [
       'https://www.zhipin.com/*',

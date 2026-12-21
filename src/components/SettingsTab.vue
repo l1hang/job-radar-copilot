@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { CheckCircle2, Download, PlugZap, Save, Upload, XCircle } from 'lucide-vue-next';
+import { CheckCircle2, Coffee, Download, Heart, PlugZap, Save, Star, Upload, XCircle } from 'lucide-vue-next';
 import { testLlmConnection } from '../core/llmClient';
 import { buildBackupPayload, parseBackupPayload } from '../core/storage';
 import type { AppSettings, FunnelRecord } from '../types';
@@ -30,6 +30,7 @@ const saveStatus = ref('');
 const testStatus = ref<{ ok: boolean; msg: string } | null>(null);
 const testing = ref(false);
 const importMsg = ref('');
+const showCoffeeBox = ref(false);
 
 function syncFromProps(s: AppSettings) {
   resumeMarkdown.value = s.resumeMarkdown;
@@ -265,6 +266,60 @@ async function handleImportFile(event: Event) {
         </label>
       </div>
       <div v-if="importMsg" class="text-[11px]" style="color: var(--accent-text)">{{ importMsg }}</div>
+    </div>
+
+    <!-- 5. 克制诙谐的开源赞赏角（放在配置页最底，零打扰日常刷岗） -->
+    <div class="jr-card p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-1.5 text-xs font-bold">
+          <Coffee class="w-3.5 h-3.5" style="color: var(--score-warn)" />
+          <span>开源免费 · 请作者喝杯冰美式</span>
+        </div>
+        <span class="text-[10px]" style="color: var(--text-muted)">v0.3.1 · 我一枪不开</span>
+      </div>
+
+      <p class="text-[11px] leading-relaxed" style="color: var(--text-muted)">
+        如果这个小雷达帮你避开了一个外包坑、或者省下了半小时写招呼语的精力，欢迎随缘投喂一杯瑞幸，祝你早日拿下高薪 Offer、好人一生平安。
+      </p>
+
+      <div class="flex gap-2">
+        <a
+          href="https://github.com/l1hang/job-radar-copilot"
+          target="_blank"
+          class="jr-card flex-1 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 hover:opacity-85"
+          style="color: var(--text-secondary)"
+        >
+          <Star class="w-3.5 h-3.5" style="color: var(--score-warn)" />
+          白嫖点个 Star
+        </a>
+        <button
+          class="jr-card flex-1 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer hover:opacity-85"
+          style="color: var(--accent-text)"
+          @click="showCoffeeBox = !showCoffeeBox"
+        >
+          <Heart class="w-3.5 h-3.5" />
+          {{ showCoffeeBox ? '收起投喂位' : '随缘请喝咖啡' }}
+        </button>
+      </div>
+
+      <div
+        v-if="showCoffeeBox"
+        class="p-2.5 rounded-lg jr-subtle text-center space-y-1.5 text-[11px]"
+        style="color: var(--text-secondary)"
+      >
+        <div class="font-semibold">🙏 感谢大佬续命 · 祝 Offer 拿到手软</div>
+        <p style="color: var(--text-muted)">
+          本插件 100% 开源免费且无任何付费墙。去 GitHub 仓库点颗 Star 就是最好的冰美式；若你已配置专属赞赏主页（如爱发电），可直接在仓库 README 查看赞赏入口。
+        </p>
+        <a
+          href="https://github.com/l1hang/job-radar-copilot#-%E8%AF%B7%E4%BD%9C%E8%80%85%E5%96%9D%E6%9D%AF%E5%92%96%E5%95%A1"
+          target="_blank"
+          class="inline-block underline font-medium"
+          style="color: var(--accent-text)"
+        >
+          前往 GitHub 投喂 / 赞赏页 →
+        </a>
+      </div>
     </div>
   </div>
 </template>

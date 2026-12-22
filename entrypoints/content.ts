@@ -1,7 +1,7 @@
 import {
   extractJobFromDocument,
   extractJobListFromDocument,
-  queryBossListCardElements,
+  queryListCardElements,
 } from '../src/core/adapters';
 import { extractBossChatSignals, isBossChatPage } from '../src/core/adapters/bossChat';
 import type { GreetActionType, RuntimeMessage } from '../src/types';
@@ -41,8 +41,12 @@ function detectGreetAction(target: EventTarget | null): GreetActionType | null {
     return 'continue_chat';
   }
 
-  // 3. 详情页/卡片原生「立即沟通」按钮
-  if (text.includes('立即沟通') || btn.classList.contains('btn-startchat')) {
+  // 3. 详情页/卡片原生「立即沟通」（Boss直聘）或「聊一聊」（猎聘）按钮
+  if (
+    text.includes('立即沟通') ||
+    text.includes('聊一聊') ||
+    btn.classList.contains('btn-startchat')
+  ) {
     return 'start_chat';
   }
 
@@ -67,7 +71,7 @@ export default defineContentScript({
     let highlightedEl: HTMLElement | null = null;
 
     const highlightCard = (domIndex: number, title: string) => {
-      const cards = queryBossListCardElements(document);
+      const cards = queryListCardElements(document, window.location.href);
       const target =
         cards[domIndex] ??
         cards.find((el) => (el.textContent || '').includes(title));

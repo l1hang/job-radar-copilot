@@ -223,7 +223,7 @@ function submitManualJob() {
       <div v-if="jobList.length === 0" class="jr-card p-5 text-center space-y-2">
         <div class="text-xs font-semibold">暂未扫描到本页岗位列表</div>
         <p class="text-[11px] leading-relaxed" style="color: var(--text-muted)">
-          请在 Boss直聘「推荐」或「搜索列表」页点击上方「刷新」；若你在独立岗位详情页，请切到「当前岗位」查看。
+          请在 Boss直聘 / 猎聘「推荐」或「搜索列表」页点击上方「刷新」；若你在独立岗位详情页，请切到「当前岗位」查看。
         </p>
         <div class="flex justify-center gap-2 pt-1">
           <button class="jr-btn-primary px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer" @click="emit('refresh-page')">

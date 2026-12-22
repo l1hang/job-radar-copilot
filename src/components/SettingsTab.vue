@@ -275,7 +275,7 @@ async function handleImportFile(event: Event) {
           <Coffee class="w-3.5 h-3.5" style="color: var(--score-warn)" />
           <span>开源免费 · 请作者喝杯冰美式</span>
         </div>
-        <span class="text-[10px]" style="color: var(--text-muted)">v0.3.3 · 我一枪不开</span>
+        <span class="text-[10px]" style="color: var(--text-muted)">v0.3.4 · 我一枪不开</span>
       </div>
 
       <p class="text-[11px] leading-relaxed" style="color: var(--text-muted)">

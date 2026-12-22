@@ -88,6 +88,28 @@ describe('被动感知求职 CRM 漏斗自动同步（v0.3.0）', () => {
         hasRejectedTag: false,
       }),
     ).toBe('chatting');
+
+    // BUG-006 回归：HR 礼貌婉拒“不好意思，不太合适哦”应精准归类为 rejected
+    expect(
+      classifyChatSignalStatus({
+        company: '中码科技',
+        title: '中高级开发工程师（Python / AI 方向）',
+        snippet: '不好意思，不太合适哦',
+        hasInterviewCard: false,
+        hasRejectedTag: false,
+      }),
+    ).toBe('rejected');
+
+    // 我方刚发出的 [送达]/[已读] 消息不应误判为 chatting
+    expect(
+      classifyChatSignalStatus({
+        company: '远海国际',
+        title: '',
+        snippet: '[送达]您好，8年资深前端，具备全栈与AI应用实践',
+        hasInterviewCard: false,
+        hasRejectedTag: false,
+      }),
+    ).toBeNull();
   });
 
   it('聊天页批量信号自动推进漏斗状态，不倒退、不覆写已归档', () => {

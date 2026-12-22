@@ -1,3 +1,4 @@
+import { CHAT_INTERVIEW_REGEX, CHAT_REJECT_REGEX } from './adapters/bossChat';
 import type {
   AiAnalysisResult,
   ChatStatusSignal,
@@ -98,27 +99,26 @@ export function upsertGreetedJob(
  * 根据聊天页只读提取的信号判定目标漏斗状态
  */
 export function classifyChatSignalStatus(signal: ChatStatusSignal): FunnelStatus | null {
-  const text = signal.snippet || '';
+  const text = (signal.snippet || '').trim();
 
-  if (
-    signal.hasInterviewCard ||
-    /邀请您面试|面试邀请|已接受面试|面试时间|约您面试|安排一面|线上面试|视频面试/.test(text)
-  ) {
+  if (signal.hasInterviewCard || CHAT_INTERVIEW_REGEX.test(text)) {
     return 'interviewing';
   }
 
-  if (
-    signal.hasRejectedTag ||
-    /不合适|暂不匹配|已结束招聘|岗位已关闭|非常遗憾/.test(text)
-  ) {
+  if (signal.hasRejectedTag || CHAT_REJECT_REGEX.test(text)) {
     return 'rejected';
   }
 
+  // 左侧列表里以 [送达] / [已读] 开头的是我方刚发出的消息，不能误判为对方已回复进入沟通中
+  if (/^\[(送达|已读)\]/.test(text)) {
+    return null;
+  }
+
   if (
-    /发来简历|方便发一份简历|加个微信|发一下简历|什么时候方便|聊聊|可以发简历|已读|回复了/.test(
+    /发来简历|方便发一份简历|加个微信|发一下简历|什么时候方便|聊聊|可以发简历|回复了/.test(
       text,
     ) ||
-    text.trim().length >= 4
+    text.length >= 4
   ) {
     return 'chatting';
   }
@@ -146,23 +146,42 @@ export function applyChatSyncSignals(
     return { records, updatedCount: 0 };
   }
 
+  // 统计每家公司在漏斗中的非归档记录数，用于“仅公司名”安全兜底匹配
+  const companyCount = new Map<string, number>();
+  for (const r of records) {
+    if (r.status === 'archived') continue;
+    const key = normalizeMatchKey(r.job.company);
+    if (key) companyCount.set(key, (companyCount.get(key) ?? 0) + 1);
+  }
+
   let updatedCount = 0;
   const next = records.map((rec) => {
     const recCompany = normalizeMatchKey(rec.job.company);
     const recTitle = normalizeMatchKey(rec.job.title);
     if (!recCompany && !recTitle) return rec;
 
-    const matched = signals.find((sig) => {
-      const sigCompany = normalizeMatchKey(sig.company);
-      const sigTitle = normalizeMatchKey(sig.title);
-      const companyHit =
-        Boolean(recCompany && sigCompany) &&
-        (recCompany.includes(sigCompany) || sigCompany.includes(recCompany));
-      const titleHit =
-        Boolean(recTitle && sigTitle) &&
-        (recTitle.includes(sigTitle) || sigTitle.includes(recTitle));
-      return companyHit && titleHit;
-    });
+    // 优先公司 + 岗位双命中；若信号未带岗位名（如左侧聊天列表），且该公司在漏斗仅 1 条活跃记录，则允许按公司命中
+    const matched =
+      signals.find((sig) => {
+        const sigCompany = normalizeMatchKey(sig.company);
+        const sigTitle = normalizeMatchKey(sig.title);
+        const companyHit =
+          Boolean(recCompany && sigCompany) &&
+          (recCompany.includes(sigCompany) || sigCompany.includes(recCompany));
+        const titleHit =
+          Boolean(recTitle && sigTitle) &&
+          (recTitle.includes(sigTitle) || sigTitle.includes(recTitle));
+        return companyHit && titleHit;
+      }) ??
+      signals.find((sig) => {
+        const sigCompany = normalizeMatchKey(sig.company);
+        const sigTitle = normalizeMatchKey(sig.title);
+        if (sigTitle) return false;
+        const companyHit =
+          Boolean(recCompany && sigCompany) &&
+          (recCompany.includes(sigCompany) || sigCompany.includes(recCompany));
+        return companyHit && (companyCount.get(recCompany) ?? 0) === 1;
+      });
 
     if (!matched) return rec;
     const targetStatus = classifyChatSignalStatus(matched);

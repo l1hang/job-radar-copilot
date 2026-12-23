@@ -8,6 +8,7 @@ import {
   ClipboardPaste,
   Copy,
   Crosshair,
+  ExternalLink,
   ListFilter,
   RefreshCw,
   ShieldAlert,
@@ -16,9 +17,11 @@ import {
   XCircle,
 } from 'lucide-vue-next';
 import { buildJobPosting } from '../core/adapters';
-import type { AiAnalysisResult, JobListItem, JobPosting, LocalRuleResult } from '../types';
+import { getSiteProfile } from '../core/siteConfig';
+import type { AiAnalysisResult, JobListItem, JobPosting, JobSource, LocalRuleResult } from '../types';
 
 const props = defineProps<{
+  activeSite: JobSource | null;
   job: JobPosting | null;
   jobList: JobListItem[];
   localRule: LocalRuleResult | null;
@@ -31,6 +34,8 @@ const props = defineProps<{
   isSavedInFunnel: boolean;
   hasApiKey: boolean;
 }>();
+
+const siteProfile = computed(() => getSiteProfile(props.activeSite));
 
 const emit = defineEmits<{
   (e: 'refresh-page'): void;
@@ -56,12 +61,17 @@ const manualSalary = ref('');
 const manualCity = ref('');
 const manualJd = ref('');
 
-// 当左侧点中了一个新岗位且当前不在粘贴模式时，保持用户自由切换；如果刚打开且没有列表只有详情页则自动切详情
+// 智能视图联动：
+// 1. 切到猎聘/拉勾独立详情页（无列表但有完整 JD）时，自动切到「当前岗位」精析
+// 2. 从独立详情页切回列表页（有列表但无详情）时，自动切回「本页列表」
 watch(
-  () => [props.jobList.length, Boolean(props.job)],
+  () => [props.jobList.length, Boolean(props.job)] as const,
   ([listLen, hasJob]) => {
-    if (mode.value === 'list' && listLen === 0 && hasJob) {
+    if (mode.value === 'manual') return;
+    if (listLen === 0 && hasJob) {
       mode.value = 'detail';
+    } else if (listLen > 0 && !hasJob) {
+      mode.value = 'list';
     }
   },
   { immediate: true },
@@ -223,7 +233,7 @@ function submitManualJob() {
       <div v-if="jobList.length === 0" class="jr-card p-5 text-center space-y-2">
         <div class="text-xs font-semibold">暂未扫描到本页岗位列表</div>
         <p class="text-[11px] leading-relaxed" style="color: var(--text-muted)">
-          请在 Boss直聘 / 猎聘「推荐」或「搜索列表」页点击上方「刷新」；若你在独立岗位详情页，请切到「当前岗位」查看。
+          {{ siteProfile.emptyListHint }}
         </p>
         <div class="flex justify-center gap-2 pt-1">
           <button class="jr-btn-primary px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer" @click="emit('refresh-page')">
@@ -260,6 +270,13 @@ function submitManualJob() {
             <button class="underline cursor-pointer" style="color: var(--accent-text)" @click="emit('goto-settings')">
               去配置
             </button>
+          </div>
+
+          <div
+            class="text-[10px] px-2 py-1 rounded-md"
+            :style="{ backgroundColor: siteProfile.badgeBg, color: siteProfile.badgeColor }"
+          >
+            {{ siteProfile.listInteractionHint }}
           </div>
         </div>
 
@@ -310,15 +327,28 @@ function submitManualJob() {
                 </div>
               </div>
 
-              <button
-                class="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium jr-subtle hover:opacity-85 cursor-pointer"
-                style="color: var(--accent-text)"
-                title="在左侧网页高亮定位该岗位，点开后即可精析 JD"
-                @click="emit('highlight-item', item)"
-              >
-                <Crosshair class="w-3 h-3" />
-                定位
-              </button>
+              <div class="shrink-0 flex items-center gap-1">
+                <a
+                  v-if="item.url"
+                  :href="item.url"
+                  target="_blank"
+                  class="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-lg text-[11px] font-medium jr-subtle hover:opacity-85"
+                  style="color: var(--text-secondary)"
+                  title="在新标签页打开该岗位详情（侧栏将自动精析）"
+                >
+                  详情
+                  <ExternalLink class="w-3 h-3" />
+                </a>
+                <button
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium jr-subtle hover:opacity-85 cursor-pointer"
+                  style="color: var(--accent-text)"
+                  title="在左侧网页高亮定位该岗位"
+                  @click="emit('highlight-item', item)"
+                >
+                  <Crosshair class="w-3 h-3" />
+                  定位
+                </button>
+              </div>
             </div>
 
             <!-- AI 批量初筛一句理由 -->
@@ -332,6 +362,13 @@ function submitManualJob() {
 
             <!-- 本地规则命中标签 -->
             <div class="flex flex-wrap items-center gap-1">
+              <span
+                v-if="item.alreadyChatted"
+                class="px-1.5 py-0.5 rounded text-[10px] font-medium"
+                style="background-color: var(--accent-soft); color: var(--accent-text)"
+              >
+                已聊过
+              </span>
               <span
                 v-if="item.localRule?.outsourcingRisk === 'high'"
                 class="px-1.5 py-0.5 rounded text-[10px] font-medium"

@@ -1,21 +1,24 @@
 import {
+  detectJobSource,
   extractJobFromDocument,
   extractJobListFromDocument,
+  extractLiepinJobFromCard,
   queryListCardElements,
 } from '../src/core/adapters';
 import { extractBossChatSignals, isBossChatPage } from '../src/core/adapters/bossChat';
+import { extractLiepinChatSignals, isLiepinSite } from '../src/core/adapters/liepinChat';
 import type { GreetActionType, RuntimeMessage } from '../src/types';
 
 /**
- * 识别用户真实点击的 Boss直聘 原生沟通动作：
- * 1. start_chat：点击「立即沟通」
- * 2. continue_chat：点击「继续沟通」（补录未用插件时已打过招呼的岗位）
+ * 识别用户真实点击的招聘网站原生沟通动作：
+ * 1. start_chat：Boss直聘「立即沟通」/ 猎聘「聊一聊」
+ * 2. continue_chat：Boss直聘「继续沟通」/ 猎聘「继续聊」
  * 3. switch_job：同一 HR 换岗确认弹窗里点击「更换职位 / 确定 / 继续沟通」
  */
 function detectGreetAction(target: EventTarget | null): GreetActionType | null {
   if (!(target instanceof Element)) return null;
   const btn = target.closest(
-    'a.btn-startchat, button.btn-startchat, [ka*="start_chat"], .op-btn-chat, .btn-sure, .sure-btn, a, button, span.btn',
+    'a.btn-startchat, button.btn-startchat, [ka*="start_chat"], [data-nick="recruiter-info-box-chat-btn"], [data-selector="chat-chat"], .op-btn-chat, .btn-sure, .sure-btn, a, button, span.btn',
   );
   if (!btn) return null;
   const text = (btn.textContent || '').replace(/\s+/g, '');
@@ -30,22 +33,23 @@ function detectGreetAction(target: EventTarget | null): GreetActionType | null {
       /(更换|切换|其他职位|沟通过|已与该)/.test(dialogText) &&
       /(职位|岗位|沟通)/.test(dialogText);
     const isConfirmBtn =
-      /(确定|确认|更换|继续沟通|切换)/.test(text) && !/(取消|关闭|暂不)/.test(text);
+      /(确定|确认|更换|继续沟通|继续聊|切换)/.test(text) && !/(取消|关闭|暂不)/.test(text);
     if (isSwitchDialog && isConfirmBtn) {
       return 'switch_job';
     }
   }
 
-  // 2. 详情页/卡片原生「继续沟通」按钮（之前已打过招呼未用插件记录）
-  if (text.includes('继续沟通')) {
+  // 2. 详情页/卡片原生「继续沟通」（Boss）或「继续聊」（猎聘）
+  if (text.includes('继续沟通') || text.includes('继续聊')) {
     return 'continue_chat';
   }
 
-  // 3. 详情页/卡片原生「立即沟通」（Boss直聘）或「聊一聊」（猎聘）按钮
+  // 3. 详情页/卡片原生「立即沟通」（Boss）或「聊一聊」（猎聘）
   if (
     text.includes('立即沟通') ||
     text.includes('聊一聊') ||
-    btn.classList.contains('btn-startchat')
+    btn.classList.contains('btn-startchat') ||
+    btn.getAttribute('data-selector') === 'chat-chat'
   ) {
     return 'start_chat';
   }
@@ -96,7 +100,7 @@ export default defineContentScript({
     const notifyIfChanged = () => {
       const url = window.location.href;
 
-      // 1. 聊天页被动只读状态同步（零轮询、零点击）
+      // 1. 聊天页/沟通抽屉被动只读状态同步（零轮询、零点击）
       if (isBossChatPage(url)) {
         const signals = extractBossChatSignals(document);
         const chatSig = signals
@@ -109,6 +113,19 @@ export default defineContentScript({
             .catch(() => {});
         }
         return;
+      }
+
+      if (isLiepinSite(url)) {
+        const liepinSignals = extractLiepinChatSignals(document);
+        const chatSig = liepinSignals
+          .map((s) => `lp|${s.company}|${s.hasInterviewCard}|${s.hasRejectedTag}|${s.snippet.slice(-24)}`)
+          .join(';;');
+        if (liepinSignals.length > 0 && chatSig !== lastChatSig) {
+          lastChatSig = chatSig;
+          chrome.runtime
+            .sendMessage({ type: 'CHAT_STATUS_SIGNALS', payload: liepinSignals } satisfies RuntimeMessage)
+            .catch(() => {});
+        }
       }
 
       // 2. 岗位详情与整页列表被动感知
@@ -130,7 +147,7 @@ export default defineContentScript({
       }
     };
 
-    // 被动捕获：仅当用户本人真实点击原生「立即沟通 / 继续沟通 / 更换岗位确认」（event.isTrusted === true）时自动收录漏斗
+    // 被动捕获：仅当用户本人真实点击原生沟通按钮（event.isTrusted === true）时自动收录对应平台漏斗
     document.addEventListener(
       'click',
       (event: MouseEvent) => {
@@ -138,7 +155,24 @@ export default defineContentScript({
         const action = detectGreetAction(event.target);
         if (!action) return;
 
-        const job = extractJobFromDocument(document, window.location.href);
+        const url = window.location.href;
+        const source = detectJobSource(url);
+        let job = null;
+
+        // 猎聘首页/列表页直接点卡片上的「聊一聊 / 继续聊」时，优先从该卡片提取岗位
+        if (source === 'liepin' && event.target instanceof Element) {
+          const card = event.target.closest<HTMLElement>(
+            '.jobCardPcContainer, [data-tlg-elem-id*="job_listcard"], [class*="jobCardPcContainer"], [class*="job-card-pc-container"]',
+          );
+          if (card) {
+            job = extractLiepinJobFromCard(card, url);
+          }
+        }
+
+        if (!job) {
+          job = extractJobFromDocument(document, url);
+        }
+
         if (job) {
           chrome.runtime
             .sendMessage({

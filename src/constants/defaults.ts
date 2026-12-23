@@ -31,6 +31,7 @@ export const DEFAULT_OUTSOURCING_COMPANIES: string[] = [
   '德科',
   '外企德科',
   '科锐国际',
+  '人瑞',
   '万宝盛华',
   '纬创软件',
   '文思海辉',

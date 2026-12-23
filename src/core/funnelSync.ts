@@ -1,4 +1,5 @@
 import { CHAT_INTERVIEW_REGEX, CHAT_REJECT_REGEX } from './adapters/bossChat';
+import { getSiteProfile } from './siteConfig';
 import type {
   AiAnalysisResult,
   ChatStatusSignal,
@@ -26,15 +27,16 @@ function normalizeMatchKey(text: string): string {
     .trim();
 }
 
-const GREET_REASON_MAP: Record<GreetActionType, string> = {
-  start_chat: '点击「立即沟通」自动收录',
-  continue_chat: '点击「继续沟通」自动补录',
-  switch_job: '确认「更换沟通岗位」自动收录',
-};
+function getGreetReasonText(source: JobPosting['source'], action: GreetActionType): string {
+  const profile = getSiteProfile(source);
+  if (action === 'switch_job') return '确认「更换沟通岗位」自动收录';
+  if (action === 'continue_chat') return `点击「${profile.continueButtonLabel}」自动补录`;
+  return `点击「${profile.greetButtonLabel}」自动收录`;
+}
 
 /**
- * 当用户亲手点击网页原生「立即沟通 / 继续沟通 / 更换沟通岗位确认」（isTrusted === true）时：
- * 自动收录进本机漏斗并标记为 greeted（已打招呼）；幂等去重且若已处于更后期状态绝不倒退。
+ * 当用户亲手点击网页原生沟通按钮（isTrusted === true）时：
+ * 按平台严格隔离收录进本机漏斗并标记为 greeted（已打招呼）；幂等去重且若已处于更后期状态绝不倒退。
  */
 export function upsertGreetedJob(
   records: FunnelRecord[],
@@ -45,13 +47,14 @@ export function upsertGreetedJob(
 ): { records: FunnelRecord[]; changed: boolean; isNew: boolean } {
   const idx = records.findIndex(
     (r) =>
-      r.job.id === job.id ||
-      (normalizeMatchKey(r.job.company) === normalizeMatchKey(job.company) &&
-        normalizeMatchKey(r.job.title) === normalizeMatchKey(job.title)),
+      r.job.source === job.source &&
+      (r.job.id === job.id ||
+        (normalizeMatchKey(r.job.company) === normalizeMatchKey(job.company) &&
+          normalizeMatchKey(r.job.title) === normalizeMatchKey(job.title))),
   );
 
   const now = Date.now();
-  const reasonText = GREET_REASON_MAP[action] ?? GREET_REASON_MAP.start_chat;
+  const reasonText = getGreetReasonText(job.source, action);
 
   if (idx === -1) {
     const created: FunnelRecord = {
@@ -109,8 +112,11 @@ export function classifyChatSignalStatus(signal: ChatStatusSignal): FunnelStatus
     return 'rejected';
   }
 
-  // 左侧列表里以 [送达] / [已读] 开头的是我方刚发出的消息，不能误判为对方已回复进入沟通中
-  if (/^\[(送达|已读)\]/.test(text)) {
+  // 左侧列表里以 [送达] / [已读] / [未读] / [优先沟通] 或系统提示开头的是我方刚发出或系统消息，不能误判为对方已回复
+  if (
+    /^\[(送达|已读|未读|优先沟通)\]/.test(text) ||
+    /^(您的简历已隐藏|我们为您生成了合适的打招呼语|您可以修改打招呼语)/.test(text)
+  ) {
     return null;
   }
 
@@ -146,12 +152,15 @@ export function applyChatSyncSignals(
     return { records, updatedCount: 0 };
   }
 
-  // 统计每家公司在漏斗中的非归档记录数，用于“仅公司名”安全兜底匹配
+  // 按平台 + 公司统计漏斗中的非归档记录数，用于“仅公司名”安全兜底匹配（不同平台互不干扰）
   const companyCount = new Map<string, number>();
   for (const r of records) {
     if (r.status === 'archived') continue;
     const key = normalizeMatchKey(r.job.company);
-    if (key) companyCount.set(key, (companyCount.get(key) ?? 0) + 1);
+    if (key) {
+      const scopedKey = `${r.job.source}:${key}`;
+      companyCount.set(scopedKey, (companyCount.get(scopedKey) ?? 0) + 1);
+    }
   }
 
   let updatedCount = 0;
@@ -160,9 +169,15 @@ export function applyChatSyncSignals(
     const recTitle = normalizeMatchKey(rec.job.title);
     if (!recCompany && !recTitle) return rec;
 
-    // 优先公司 + 岗位双命中；若信号未带岗位名（如左侧聊天列表），且该公司在漏斗仅 1 条活跃记录，则允许按公司命中
+    // 严格按平台过滤：带 source 的信号绝不跨平台误更新其他招聘网站的记录
+    const scopedSignals = signals.filter(
+      (sig) => !sig.source || sig.source === rec.job.source,
+    );
+    if (scopedSignals.length === 0) return rec;
+
+    // 优先公司 + 岗位双命中；若信号未带岗位名（如左侧聊天列表），且该公司在当前平台仅 1 条活跃记录，则允许按公司命中
     const matched =
-      signals.find((sig) => {
+      scopedSignals.find((sig) => {
         const sigCompany = normalizeMatchKey(sig.company);
         const sigTitle = normalizeMatchKey(sig.title);
         const companyHit =
@@ -173,14 +188,14 @@ export function applyChatSyncSignals(
           (recTitle.includes(sigTitle) || sigTitle.includes(recTitle));
         return companyHit && titleHit;
       }) ??
-      signals.find((sig) => {
+      scopedSignals.find((sig) => {
         const sigCompany = normalizeMatchKey(sig.company);
         const sigTitle = normalizeMatchKey(sig.title);
         if (sigTitle) return false;
         const companyHit =
           Boolean(recCompany && sigCompany) &&
           (recCompany.includes(sigCompany) || sigCompany.includes(recCompany));
-        return companyHit && (companyCount.get(recCompany) ?? 0) === 1;
+        return companyHit && (companyCount.get(`${rec.job.source}:${recCompany}`) ?? 0) === 1;
       });
 
     if (!matched) return rec;

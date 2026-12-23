@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { ChevronDown, ChevronUp, ExternalLink, Trash2 } from 'lucide-vue-next';
-import type { FunnelRecord, FunnelStatus } from '../types';
+import { getSiteProfile } from '../core/siteConfig';
+import type { FunnelRecord, FunnelStatus, JobSource } from '../types';
 
 const props = defineProps<{
+  activeSite: JobSource | null;
   records: FunnelRecord[];
 }>();
 
@@ -13,8 +15,26 @@ const emit = defineEmits<{
   (e: 'delete-record', id: string): void;
 }>();
 
+const filterSource = ref<'all' | JobSource>(props.activeSite ?? 'all');
 const filterStatus = ref<'all' | FunnelStatus>('all');
 const expandedId = ref<string | null>(null);
+
+// 当用户切换浏览器标签页进入不同招聘网站时，漏斗自动切换到对应网站独立仓
+watch(
+  () => props.activeSite,
+  (nextSite) => {
+    filterSource.value = nextSite ?? 'all';
+    filterStatus.value = 'all';
+  },
+);
+
+const SOURCE_OPTIONS: Array<{ value: 'all' | JobSource; label: string }> = [
+  { value: 'boss', label: 'Boss直聘' },
+  { value: 'liepin', label: '猎聘' },
+  { value: 'lagou', label: '拉勾' },
+  { value: 'manual', label: '手动' },
+  { value: 'all', label: '全部汇总' },
+];
 
 const STATUS_OPTIONS: Array<{ value: FunnelStatus; label: string }> = [
   { value: 'saved', label: '待沟通' },
@@ -25,10 +45,31 @@ const STATUS_OPTIONS: Array<{ value: FunnelStatus; label: string }> = [
   { value: 'archived', label: '已归档' },
 ];
 
-const filteredRecords = computed(() => {
-  if (filterStatus.value === 'all') return props.records;
-  return props.records.filter((r) => r.status === filterStatus.value);
+/** 当前平台分仓下的全部记录 */
+const sourceScopedRecords = computed(() => {
+  if (filterSource.value === 'all') return props.records;
+  return props.records.filter((r) => r.job.source === filterSource.value);
 });
+
+const filteredRecords = computed(() => {
+  if (filterStatus.value === 'all') return sourceScopedRecords.value;
+  return sourceScopedRecords.value.filter((r) => r.status === filterStatus.value);
+});
+
+/** 只展示当前活跃平台、已有数据的平台、以及「全部汇总」，保持界面清爽 */
+const visibleSourceOptions = computed(() =>
+  SOURCE_OPTIONS.filter((opt) => {
+    if (opt.value === 'all') return true;
+    if (opt.value === props.activeSite) return true;
+    if (opt.value === 'boss' || opt.value === 'liepin') return true;
+    return props.records.some((r) => r.job.source === opt.value);
+  }),
+);
+
+function countBySource(src: 'all' | JobSource): number {
+  if (src === 'all') return props.records.length;
+  return props.records.filter((r) => r.job.source === src).length;
+}
 
 function toggleExpand(id: string) {
   expandedId.value = expandedId.value === id ? null : id;
@@ -46,7 +87,36 @@ function formatDate(ts: number): string {
 
 <template>
   <div class="space-y-3 pb-4">
-    <!-- 状态过滤胶囊 -->
+    <!-- 平台分仓切换栏（各招聘网站数据严格独立，互不混用） -->
+    <div class="jr-card p-2 space-y-1.5">
+      <div class="flex items-center justify-between text-[10px]" style="color: var(--text-muted)">
+        <span>招聘平台独立数据仓</span>
+        <span v-if="activeSite">已自动锁定：{{ getSiteProfile(activeSite).label }}</span>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <button
+          v-for="opt in visibleSourceOptions"
+          :key="opt.value"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border transition-colors"
+          :style="
+            filterSource === opt.value
+              ? opt.value === 'all'
+                ? { backgroundColor: 'var(--accent-primary)', color: '#fff', borderColor: 'var(--accent-primary)' }
+                : {
+                    backgroundColor: getSiteProfile(opt.value).badgeColor,
+                    color: '#fff',
+                    borderColor: getSiteProfile(opt.value).badgeColor,
+                  }
+              : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)', borderColor: 'var(--border-card)' }
+          "
+          @click="filterSource = opt.value"
+        >
+          {{ opt.label }} ({{ countBySource(opt.value) }})
+        </button>
+      </div>
+    </div>
+
+    <!-- 状态过滤胶囊（统计数字仅针对当前所选平台仓） -->
     <div class="flex flex-wrap gap-1.5">
       <button
         class="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer border transition-colors"
@@ -57,7 +127,7 @@ function formatDate(ts: number): string {
         "
         @click="filterStatus = 'all'"
       >
-        全部 ({{ records.length }})
+        全部 ({{ sourceScopedRecords.length }})
       </button>
       <button
         v-for="opt in STATUS_OPTIONS"
@@ -70,15 +140,21 @@ function formatDate(ts: number): string {
         "
         @click="filterStatus = opt.value"
       >
-        {{ opt.label }} ({{ records.filter((r) => r.status === opt.value).length }})
+        {{ opt.label }} ({{ sourceScopedRecords.filter((r) => r.status === opt.value).length }})
       </button>
     </div>
 
     <!-- 空态 -->
     <div v-if="filteredRecords.length === 0" class="jr-card p-6 text-center space-y-1.5">
-      <div class="text-xs font-semibold">当前分组暂无岗位记录</div>
+      <div class="text-xs font-semibold">
+        {{ filterSource === 'all' ? '当前分组暂无岗位记录' : `${getSiteProfile(filterSource).label} 仓暂无该状态记录` }}
+      </div>
       <p class="text-[11px]" style="color: var(--text-muted)">
-        在「岗位雷达」页点击「存漏斗」，即可把原 JD 快照与 AI 诊断永久保存在本机，面试前随时回看。
+        {{
+          filterSource === 'liepin'
+            ? '在猎聘列表悬停卡片点「聊一聊 / 继续聊」，或在详情页点「存漏斗 / 聊一聊」，都会自动归档到猎聘独立漏斗。'
+            : '在招聘网页点击原生沟通按钮或在「岗位雷达」点击「存漏斗」，即可自动按平台独立归档。'
+        }}
       </p>
     </div>
 
@@ -88,6 +164,16 @@ function formatDate(ts: number): string {
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5">
+              <span
+                v-if="filterSource === 'all'"
+                class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                :style="{
+                  backgroundColor: getSiteProfile(rec.job.source).badgeBg,
+                  color: getSiteProfile(rec.job.source).badgeColor,
+                }"
+              >
+                {{ getSiteProfile(rec.job.source).label }}
+              </span>
               <span class="text-xs font-bold truncate">{{ rec.job.title }}</span>
               <span
                 v-if="rec.aiResult"

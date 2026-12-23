@@ -8,13 +8,19 @@ import {
 import { extractLagouJob } from './lagou';
 import {
   extractLiepinJob,
+  extractLiepinJobFromCard,
   extractLiepinJobList,
   queryLiepinListCardElements,
 } from './liepin';
 import { detectJobSource } from './utils';
 
 export { detectJobSource, buildJobPosting, cleanText, stableHash } from './utils';
-export { decodeBossSalary, queryBossListCardElements, queryLiepinListCardElements };
+export {
+  decodeBossSalary,
+  queryBossListCardElements,
+  queryLiepinListCardElements,
+  extractLiepinJobFromCard,
+};
 
 /**
  * 根据当前页面 URL 自动分发到对应招聘平台只读详情适配器
@@ -33,7 +39,7 @@ export function extractJobFromDocument(doc: Document, url: string): JobPosting |
 export function extractJobListFromDocument(doc: Document, url: string): JobListItem[] {
   const source = detectJobSource(url);
   if (source === 'boss') return extractBossJobList(doc);
-  if (source === 'liepin') return extractLiepinJobList(doc);
+  if (source === 'liepin') return extractLiepinJobList(doc, url);
   return [];
 }
 

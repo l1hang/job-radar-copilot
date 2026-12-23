@@ -146,4 +146,68 @@ describe('被动感知求职 CRM 漏斗自动同步（v0.3.0）', () => {
     // 已归档记录保持原样
     expect(res.records[1].status).toBe('archived');
   });
+
+  it('按招聘平台严格隔离漏斗数据：Boss 与猎聘同公司同岗位互不覆盖、消息信号绝不跨平台污染', () => {
+    const bossJob = makeJob({
+      id: 'boss_same_1',
+      source: 'boss',
+      company: '星辰智能科技',
+      title: '前端开发工程师',
+    });
+    const liepinJob = makeJob({
+      id: 'liepin_same_1',
+      source: 'liepin',
+      url: 'https://www.liepin.com/job/1987215917.shtml',
+      company: '星辰智能科技',
+      title: '前端开发工程师',
+    });
+    const rule = evaluateLocalRules(bossJob, DEFAULT_PREFERENCES);
+
+    const step1 = upsertGreetedJob([], bossJob, rule, null, 'start_chat');
+    const step2 = upsertGreetedJob(step1.records, liepinJob, rule, null, 'continue_chat');
+
+    // 两平台记录各自独立保存，不互相覆盖
+    expect(step2.records).toHaveLength(2);
+    expect(step2.records[0].job.source).toBe('liepin');
+    expect(step2.records[0].autoSyncedReason).toContain('继续聊');
+    expect(step2.records[1].job.source).toBe('boss');
+    expect(step2.records[1].autoSyncedReason).toContain('立即沟通');
+
+    // 猎聘沟通抽屉发来婉拒信号时，只更新猎聘记录，绝不改动 Boss 记录
+    const synced = applyChatSyncSignals(step2.records, [
+      {
+        source: 'liepin',
+        company: '星辰智能科技',
+        title: '',
+        snippet: '不好意思，不太合适哦',
+        hasInterviewCard: false,
+        hasRejectedTag: true,
+      },
+    ]);
+    expect(synced.updatedCount).toBe(1);
+    expect(synced.records.find((r) => r.job.source === 'liepin')?.status).toBe('rejected');
+    expect(synced.records.find((r) => r.job.source === 'boss')?.status).toBe('greeted');
+
+    // 猎聘 [未读] / [优先沟通] / 简历隐藏提示不应误判为对方已回复
+    expect(
+      classifyChatSignalStatus({
+        source: 'liepin',
+        company: '华望系统',
+        title: '',
+        snippet: '[未读] 您好，8年资深前端',
+        hasInterviewCard: false,
+        hasRejectedTag: false,
+      }),
+    ).toBeNull();
+    expect(
+      classifyChatSignalStatus({
+        source: 'liepin',
+        company: '华望系统',
+        title: '',
+        snippet: '您的简历已隐藏，当前企业招聘方无法查看',
+        hasInterviewCard: false,
+        hasRejectedTag: false,
+      }),
+    ).toBeNull();
+  });
 });

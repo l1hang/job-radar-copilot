@@ -5,9 +5,11 @@ import FunnelTab from '../../src/components/FunnelTab.vue';
 import RadarTab from '../../src/components/RadarTab.vue';
 import SettingsTab from '../../src/components/SettingsTab.vue';
 import { DEFAULT_SETTINGS } from '../../src/constants/defaults';
+import { detectJobSource } from '../../src/core/adapters';
 import { applyChatSyncSignals, upsertGreetedJob } from '../../src/core/funnelSync';
 import { analyzeJobWithLlm, batchScreenJobListWithLlm } from '../../src/core/llmClient';
 import { evaluateJobList, evaluateLocalRules } from '../../src/core/ruleEngine';
+import { getSiteProfile } from '../../src/core/siteConfig';
 import {
   loadFunnelRecords,
   loadSettings,
@@ -22,14 +24,25 @@ import type {
   FunnelStatus,
   JobListItem,
   JobPosting,
+  JobSource,
   RuntimeMessage,
 } from '../../src/types';
 
 type TabKey = 'radar' | 'funnel' | 'settings';
 
 const activeTab = ref<TabKey>('radar');
+const activeSite = ref<JobSource | null>(null);
 const settings = ref<AppSettings>(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)));
 const funnel = ref<FunnelRecord[]>([]);
+
+const currentSiteProfile = computed(() => getSiteProfile(activeSite.value));
+
+const activeSiteFunnelCount = computed(() => {
+  if (!activeSite.value || activeSite.value === 'manual') {
+    return funnel.value.length;
+  }
+  return funnel.value.filter((r) => r.job.source === activeSite.value).length;
+});
 
 const currentJob = ref<JobPosting | null>(null);
 const rawJobList = ref<JobListItem[]>([]);
@@ -100,6 +113,17 @@ async function extractFromActiveTab() {
       return;
     }
 
+    const detected = tab.url ? detectJobSource(tab.url) : 'manual';
+    const nextSite: JobSource | null = detected === 'manual' ? null : detected;
+    if (activeSite.value !== nextSite) {
+      activeSite.value = nextSite;
+      // 跨平台切换标签页时清空旧平台列表与缓存，确保各招聘网站互不串台
+      rawJobList.value = [];
+      batchAiMap.value = {};
+      currentJob.value = null;
+      aiResult.value = null;
+    }
+
     const [detailResp, listResp] = await Promise.all([
       chrome.tabs.sendMessage(tab.id, {
         type: 'EXTRACT_ACTIVE_JOB',
@@ -115,10 +139,17 @@ async function extractFromActiveTab() {
 
     if (detailResp?.type === 'JOB_EXTRACTED' && detailResp.payload) {
       setIncomingJob(detailResp.payload);
-    } else if (rawJobList.value.length === 0) {
-      extractHint.value =
-        (detailResp?.type === 'JOB_EXTRACTED' && detailResp.reason) ||
-        '当前页面未检测到 Boss直聘 / 猎聘 / 拉勾 的岗位，请点击具体职位或使用「粘贴」模式。';
+    } else {
+      // 若当前切到了没有详情的列表页（如从猎聘详情新标签页切回列表页），清空旧详情避免误导
+      if (rawJobList.value.length > 0 && currentJob.value?.source === nextSite) {
+        currentJob.value = null;
+        aiResult.value = null;
+      }
+      if (rawJobList.value.length === 0) {
+        extractHint.value =
+          (detailResp?.type === 'JOB_EXTRACTED' && detailResp.reason) ||
+          getSiteProfile(nextSite).emptyDetailHint;
+      }
     }
   } catch {
     extractHint.value =
@@ -296,13 +327,14 @@ const onRuntimeMessage = (message: RuntimeMessage) => {
     if (changed) {
       funnel.value = nextRecords;
       void saveFunnelRecords(nextRecords);
+      const siteName = getSiteProfile(job.source).label;
       const label =
         action === 'switch_job'
           ? '换岗沟通已收录'
           : action === 'continue_chat'
             ? '历史沟通已补录'
             : '已自动收录';
-      showToast(`${label}「${job.title}」→ 已打招呼`);
+      showToast(`【${siteName}】${label}「${job.title}」→ 已打招呼`);
     }
   } else if (message?.type === 'CHAT_STATUS_SIGNALS' && Array.isArray(message.payload)) {
     const { records: nextRecords, updatedCount } = applyChatSyncSignals(
@@ -325,6 +357,20 @@ const onStorageChanged = (changes: Record<string, chrome.storage.StorageChange>,
   }
 };
 
+const onTabActivated = () => {
+  void extractFromActiveTab();
+};
+
+const onTabUpdated = (
+  _tabId: number,
+  changeInfo: { status?: string },
+  tab: chrome.tabs.Tab,
+) => {
+  if (tab.active && changeInfo.status === 'complete') {
+    void extractFromActiveTab();
+  }
+};
+
 onMounted(async () => {
   settings.value = await loadSettings();
   funnel.value = await loadFunnelRecords();
@@ -335,6 +381,12 @@ onMounted(async () => {
   }
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
     chrome.storage.onChanged.addListener(onStorageChanged);
+  }
+  if (typeof chrome !== 'undefined' && chrome.tabs?.onActivated) {
+    chrome.tabs.onActivated.addListener(onTabActivated);
+  }
+  if (typeof chrome !== 'undefined' && chrome.tabs?.onUpdated) {
+    chrome.tabs.onUpdated.addListener(onTabUpdated);
   }
   await extractFromActiveTab();
 });
@@ -348,6 +400,12 @@ onUnmounted(() => {
   }
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
     chrome.storage.onChanged.removeListener(onStorageChanged);
+  }
+  if (typeof chrome !== 'undefined' && chrome.tabs?.onActivated) {
+    chrome.tabs.onActivated.removeListener(onTabActivated);
+  }
+  if (typeof chrome !== 'undefined' && chrome.tabs?.onUpdated) {
+    chrome.tabs.onUpdated.removeListener(onTabUpdated);
   }
 });
 </script>
@@ -374,15 +432,27 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <button
-        class="w-7 h-7 rounded-lg flex items-center justify-center jr-subtle hover:opacity-80 cursor-pointer"
-        style="color: var(--text-secondary)"
-        :title="settings.theme === 'light' ? '切换极客暗夜模式（方案 B）' : '切换极简浅色模式（方案 A）'"
-        @click="toggleTheme"
-      >
-        <Moon v-if="settings.theme === 'light'" class="w-3.5 h-3.5" />
-        <Sun v-else class="w-3.5 h-3.5" />
-      </button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span
+          v-if="activeSite"
+          class="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+          :style="{
+            backgroundColor: currentSiteProfile.badgeBg,
+            color: currentSiteProfile.badgeColor,
+          }"
+        >
+          {{ currentSiteProfile.modeName }}
+        </span>
+        <button
+          class="w-7 h-7 rounded-lg flex items-center justify-center jr-subtle hover:opacity-80 cursor-pointer"
+          style="color: var(--text-secondary)"
+          :title="settings.theme === 'light' ? '切换极客暗夜模式（方案 B）' : '切换极简浅色模式（方案 A）'"
+          @click="toggleTheme"
+        >
+          <Moon v-if="settings.theme === 'light'" class="w-3.5 h-3.5" />
+          <Sun v-else class="w-3.5 h-3.5" />
+        </button>
+      </div>
     </header>
 
     <!-- 自动同步轻提示 Toast -->
@@ -398,6 +468,7 @@ onUnmounted(() => {
     <main class="flex-1 overflow-y-auto px-3 py-3">
       <RadarTab
         v-if="activeTab === 'radar'"
+        :active-site="activeSite"
         :job="currentJob"
         :job-list="evaluatedJobList"
         :local-rule="localRule"
@@ -421,6 +492,7 @@ onUnmounted(() => {
 
       <FunnelTab
         v-else-if="activeTab === 'funnel'"
+        :active-site="activeSite"
         :records="funnel"
         @update-status="handleUpdateFunnelStatus"
         @update-note="handleUpdateFunnelNote"
@@ -456,7 +528,7 @@ onUnmounted(() => {
         @click="activeTab = 'funnel'"
       >
         <BriefcaseBusiness class="w-4 h-4" />
-        <span>投递漏斗 ({{ funnel.length }})</span>
+        <span>{{ activeSite ? `${currentSiteProfile.label}漏斗` : '投递漏斗' }} ({{ activeSiteFunnelCount }})</span>
       </button>
 
       <button

@@ -68,6 +68,7 @@ export function extractBossChatSignals(doc: Document): ChatStatusSignal[] {
 
     if (company || title) {
       signals.push({
+        source: 'boss',
         company: company || fullItemText.slice(0, 24),
         title: title || '',
         snippet: snippet || '',
@@ -133,6 +134,7 @@ export function extractBossChatSignals(doc: Document): ChatStatusSignal[] {
 
     if (activeTitle || activeCompany) {
       signals.unshift({
+        source: 'boss',
         company: activeCompany,
         title: activeTitle,
         snippet: recentSnippet,

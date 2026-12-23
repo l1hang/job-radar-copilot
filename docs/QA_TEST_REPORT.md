@@ -58,4 +58,9 @@
 
 ---
 
+- **`v0.4.0` · 多平台独立模式与猎聘全场景实机重构（2026-12-23）**：
+  - **多平台分仓隔离架构**：新增 `src/core/siteConfig.ts` 定义 `Boss直聘模式` / `猎聘模式` / `拉勾模式`，侧边栏顶部实时显示当前平台徽章并监听标签页切换/加载自动刷新；投递漏斗按 `source` 分仓隔离（默认锁定当前浏览平台，支持切「全部汇总」），`upsertGreetedJob` 与 `applyChatSyncSignals` 均按平台严格隔离，彻底杜绝跨平台数据串台。
+  - **猎聘实机 DOM 精准适配**：基于实机探查重构 `src/core/adapters/liepin.ts`（适配 `.jobCardPcContainer`、`.jobTitleBox`、`[data-nick="job-detail-company-info"] .companyName` 及独立详情页 `section.job-apply-container` / `section.recruiter-container` / `section.job-intro-container`），修复标题混入薪资经验、公司名显示“未知公司”与城市截断为 `【` 的问题；新增列表卡片直接点击「聊一聊 / 继续聊」收录与猎聘「我的沟通」抽屉只读状态同步（`src/core/adapters/liepinChat.ts`）；点击猎聘卡片新开标签页时侧边栏自动切到「当前岗位」精析。
+  - **回归门禁**：`npm run typecheck` 0 错误，`npm run test:qa` **21/21 全部通过**，`npm run zip` 生成 `dist/job-radar-copilot-0.4.0-chrome.zip`（78.34 kB）。
+
 Crafted with ✨ by **我一枪不开** ([@l1hang](https://github.com/l1hang))

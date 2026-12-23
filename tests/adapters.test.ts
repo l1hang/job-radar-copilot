@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../src/constants/defaults';
 import { buildJobPosting, decodeBossSalary, detectJobSource } from '../src/core/adapters';
+import { getSiteProfile } from '../src/core/siteConfig';
 import { buildBackupPayload, parseBackupPayload } from '../src/core/storage';
 
 describe('平台识别与跨浏览器 JSON 备份安全校验', () => {
@@ -52,5 +53,18 @@ describe('平台识别与跨浏览器 JSON 备份安全校验', () => {
     const encoded = '\uE032\uE037-\uE033\uE035K·\uE032\uE035薪';
     expect(decodeBossSalary(encoded)).toBe('16-24K·14薪');
     expect(decodeBossSalary('25-40K·15薪')).toBe('25-40K·15薪');
+  });
+
+  it('各招聘平台拥有独立的模式配置（Boss直聘 vs 猎聘交互模式区分）', () => {
+    const boss = getSiteProfile('boss');
+    const liepin = getSiteProfile('liepin');
+    expect(boss.modeName).toBe('Boss直聘模式');
+    expect(boss.opensDetailInNewTab).toBe(false);
+    expect(boss.greetButtonLabel).toBe('立即沟通');
+
+    expect(liepin.modeName).toBe('猎聘模式');
+    expect(liepin.opensDetailInNewTab).toBe(true);
+    expect(liepin.greetButtonLabel).toBe('聊一聊');
+    expect(liepin.continueButtonLabel).toBe('继续聊');
   });
 });

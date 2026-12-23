@@ -112,12 +112,16 @@ export interface JobListItem {
   /** 当前页面列表中的 DOM 序号（用于平滑滚动高亮定位） */
   domIndex: number;
   source: JobSource;
+  /** 可选：岗位独立详情页链接（如猎聘点击卡片新开标签页） */
+  url?: string;
   title: string;
   salary: string;
   company: string;
   city: string;
   tags: string[];
   isActive: boolean;
+  /** 列表卡片上是否已显示“继续聊 / 继续沟通” */
+  alreadyChatted?: boolean;
   /** 本地规则预筛结果 */
   localRule?: LocalRuleResult;
   /** 可选：AI 整页批量初筛结果 */
@@ -133,6 +137,8 @@ export interface BatchScreenItem {
 
 /** 聊天页被动只读扫描到的单条沟通状态信号 */
 export interface ChatStatusSignal {
+  /** 信号所属招聘平台，确保按平台隔离同步 */
+  source?: JobSource;
   company: string;
   title: string;
   snippet: string;
